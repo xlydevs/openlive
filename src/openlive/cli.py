@@ -33,9 +33,12 @@ def main(argv=None):
         from .text import run
         return run(args.demo, out=lambda s: print(s))
     from .tui import make_app
-    make_app(args.demo).run()
+    result = make_app(args.demo).run()
     if args.demo:
         shutil.rmtree(config.DATA, ignore_errors=True)
+    if isinstance(result, tuple) and result[0] == "update":
+        from . import updater
+        return updater.update_and_restart(result[1], sys.argv[1:] if argv is None else list(argv))
     return 0
 
 

@@ -323,7 +323,7 @@ class UpdateScreen(ModalScreen):
             yield Static(t("openlive {v} is out", v=self.version), classes="title")
             yield Static(t("You have {cur}.", cur=__version__), classes="sub")
             if self.auto:
-                yield Static(t("It updates in the background; you can keep watching."), classes="step")
+                yield Static(t("openlive closes, updates and opens again by itself. It takes a few seconds."), classes="step")
             else:
                 yield Static(t("To update, run this in a terminal:"), classes="step")
                 yield Static(updater.manual_command(), id="install-cmd")

@@ -1,4 +1,5 @@
 """Textual TUI."""
+import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
@@ -13,7 +14,7 @@ from textual.coordinate import Coordinate
 from textual.theme import Theme
 from textual.widgets import DataTable, Footer, Input, Static, TabbedContent, TabPane
 
-from . import channels, config, demo, google, kick, onboard, player, settings, twitch, updater, youtube
+from . import __version__, channels, config, demo, google, kick, onboard, player, settings, twitch, updater, youtube
 from .common import (
     ACCENT,
     BG,
@@ -359,7 +360,6 @@ class OpenLive(App):
         self.skipped = set()   # setup steps already offered this session
         self.opening = set()   # channel keys whose player is starting right now
         self.new_version = None  # a newer openlive on GitHub
-        self.update_state = None  # None, "running", "done", "on_exit"
         self.yt_at = 0.0       # last YouTube check (signed in: every few minutes, it costs API quota)
         self.favs = {"lunacodes", "kick:emberfox"} if demo_mode else config.favourites()
         self.platforms = list(channels.ALL) if demo_mode else (config.enabled_platforms() or [])
@@ -420,6 +420,7 @@ class OpenLive(App):
         self.rebuild()
         self.update_bar()
         self.pane("live").table.focus()
+        self._just_updated()
         if not config.OFFLINE and config.get("check_updates", True):
             self.check_update(force=True)  # one tiny request on every start
             self.set_interval(updater.CHECK_EVERY, self.check_update)
@@ -650,8 +651,8 @@ class OpenLive(App):
             st.append("⚠ " + self.warning, style=WARN_C)
         elif self.last_ok:
             st.append(f"✓ {self.last_ok:%H:%M}", style=OK_C)
-        if self.new_version and self.update_state != "done":
-            st.append("   ⬆ " + (t("updating…") if self.update_state == "running" else f"{self.new_version} · u"), style=ACCENT)
+        if self.new_version:
+            st.append(f"   ⬆ {self.new_version} · u", style=ACCENT)
         self.query_one("#status").update(st)
         if self.current == "settings":
             self.query_one(settings.SettingsPane).sync()
@@ -781,31 +782,22 @@ class OpenLive(App):
             self.action_update()
 
     def action_update(self):
-        if not self.new_version or self.update_state in ("running", "done", "on_exit"):
-            if self.update_state == "on_exit":
-                self.notify(t("openlive updates to {v} when you close it.", v=self.new_version), timeout=5)
+        if not self.new_version:
             return
 
         def done(choice):
-            if choice == "update":
-                self.update_state = "running"
-                self.update_bar()
-                self.run_update()
+            if choice == "update":  # cli.main installs it once the TUI has closed, then starts openlive again
+                self.exit(("update", self.new_version))
             else:
                 config.save_setting("update_skipped", self.new_version)
         self.push_screen(onboard.UpdateScreen(self.new_version), done)
 
-    @work(thread=True, group="update")
-    def run_update(self):
-        self.call_from_thread(self._updated, updater.update())
-
-    def _updated(self, result):
-        self.update_state = None if result == "failed" else result
-        self.update_bar()
-        if result == "done":
-            self.notify(t("openlive {v} is installed. Restart openlive to use it.", v=self.new_version), timeout=10)
-        elif result == "on_exit":
-            self.notify(t("openlive updates to {v} when you close it.", v=self.new_version), timeout=10)
+    def _just_updated(self):
+        v = os.environ.pop(updater.UPDATED_ENV, None)
+        if not v:
+            return
+        if updater.parse(__version__) >= updater.parse(v):
+            self.notify(t("openlive is up to date ({v}).", v=__version__), timeout=6)
         else:
             self.notify(t("The update didn't work. Run the install line from the README again."), severity="error", timeout=10)
 

@@ -1,7 +1,8 @@
-"""Updates: is there a newer openlive on GitHub, and install it in the background.
+"""Updates: is there a newer openlive on GitHub, and install it.
 
 A new version is out when __version__ on the main branch is higher than ours. Installs made by install.sh /
-install.ps1 (uv tool, from the GitHub archive) update themselves; any other install gets the command to run.
+install.ps1 (uv tool, from the GitHub archive) or `uv tool install openlive` update themselves: openlive closes,
+installs the new version and opens again. Any other install gets the command to run.
 """
 import json
 import os
@@ -9,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 from importlib import metadata
 from pathlib import Path
@@ -99,22 +101,98 @@ def can_update():
     return how_installed() in ("github", "uv") and uv_path() is not None
 
 
-def update():
-    """Install the latest version without showing anything. Returns "done", "on_exit" (Windows: it can't replace
-    openlive while it runs, so a hidden helper waits for openlive to close and updates then) or "failed"."""
+UPDATED_ENV = "OPENLIVE_UPDATED"  # set on the restarted openlive: the version it was meant to update to
+
+
+def restart_args(argv):
+    return [sys.executable, "-m", "openlive", *argv]
+
+
+def run_with_bar(cmd, label, out=sys.stdout, tick=0.15):
+    """Run cmd with its output hidden, drawing one progress line. Returns (ok, output)."""
+    tty = getattr(out, "isatty", lambda: False)()
+    try:
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    except OSError as e:
+        return False, str(e)
+    chunks = []
+    reader = threading.Thread(target=lambda: chunks.append(proc.stdout.read()), daemon=True)
+    reader.start()
+    p, acc = 0, 0
+    if not tty:
+        out.write(label + "\n")
+    while proc.poll() is None:
+        if tty:
+            acc += 95 - p  # creeps towards 95% and slows down near it: uv doesn't say how far along it is
+            if acc >= 40:
+                p, acc = p + 1, 0
+            out.write("\r\033[K" + bar(p) + "  " + label)
+            out.flush()
+        time.sleep(tick)
+    reader.join(5)
+    if tty:
+        out.write("\r\033[K" + bar(100 if proc.returncode == 0 else p) + "  " + label + "\n")
+        out.flush()
+    return proc.returncode == 0, "".join(chunks)
+
+
+def bar(p, width=24):
+    n = p * width // 100
+    return f"\033[38;2;242;204;143m{'█' * n}\033[38;2;75;85;112m{'░' * (width - n)}\033[0m {p:3d}%"
+
+
+def update_and_restart(version, argv, out=sys.stdout):
+    """Called after openlive has closed: install the new version, then start openlive again with the same flags.
+
+    macOS / Linux: right here, with one progress line, then exec the new openlive. Windows can't replace
+    openlive while it runs, so a new console window waits for this process to end, updates and opens openlive.
+    Returns an exit code when it doesn't exec."""
+    from .i18n import t
     cmd = command()
     if config.WIN:
-        args = " ".join("'" + a.replace("'", "''") + "'" for a in cmd[1:])
-        script = f"Wait-Process -Id {os.getpid()} -ErrorAction SilentlyContinue; & '{cmd[0]}' {args} *> $null"
-        try:
-            subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script],
-                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                             creationflags=0x00000008 | 0x08000000)  # DETACHED_PROCESS | CREATE_NO_WINDOW
-        except OSError:
-            return "failed"
-        return "on_exit"
+        return _update_windows(cmd, version, argv, out)
+    ok, log = run_with_bar(cmd, t("Updating openlive to {v}…", v=version), out)
+    if not ok:
+        out.write(log.strip()[-1500:] + "\n\n")
+        out.write(t("The update didn't work. Run this in a terminal:") + "\n  " + manual_command() + "\n")
+        return 1
+    os.environ[UPDATED_ENV] = version
     try:
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError):
-        return "failed"
-    return "done" if out.returncode == 0 else "failed"
+        os.execv(sys.executable, restart_args(argv))
+    except OSError:
+        out.write(t("openlive {v} is installed. Run openlive again.", v=version) + "\n")
+    return 0
+
+
+def _ps(s):
+    return "'" + str(s).replace("'", "''") + "'"
+
+
+def _update_windows(cmd, version, argv, out):
+    from .i18n import t
+    exe = shutil.which("openlive") or str(Path.home() / ".local" / "bin" / "openlive.exe")
+    log = config.DATA / "update.log"
+    msg_up, msg_bad = t("Updating openlive to {v}…", v=version), t("The update didn't work. Run this in a terminal:")
+    script = "; ".join([
+        "$host.UI.RawUI.WindowTitle = 'openlive'",
+        f"Wait-Process -Id {os.getpid()} -ErrorAction SilentlyContinue",
+        "Start-Sleep -Milliseconds 700",  # the openlive.exe launcher ends right after Python
+        f"Write-Host {_ps(msg_up)} -ForegroundColor Yellow",
+        f"& {_ps(cmd[0])} {' '.join(_ps(a) for a in cmd[1:])} *> {_ps(log)}",
+        f"if ($LASTEXITCODE -eq 0) {{ Clear-Host; $env:{UPDATED_ENV} = {_ps(version)}; & {_ps(exe)} {' '.join(_ps(a) for a in argv)} }}"
+        f" else {{ Get-Content {_ps(log)} -Tail 15; Write-Host ''; Write-Host {_ps(msg_bad)} -ForegroundColor Red;"
+        f" Write-Host {_ps('  ' + manual_command())}; Read-Host | Out-Null }}",
+    ])
+    new_console, breakaway = 0x00000010, 0x01000000  # CREATE_NEW_CONSOLE, CREATE_BREAKAWAY_FROM_JOB
+    args = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script]
+    for flags in (new_console | breakaway, new_console):  # a terminal's job may not allow breaking away
+        try:
+            subprocess.Popen(args, stdin=subprocess.DEVNULL, creationflags=flags)
+            break
+        except OSError:
+            continue
+    else:
+        out.write(t("The update didn't work. Run this in a terminal:") + "\n  " + manual_command() + "\n")
+        return 1
+    out.write(t("openlive is updating to {v} in a new window.", v=version) + "\n")
+    return 0

@@ -35,16 +35,34 @@ def test_source_installs_only_update_by_hand():
     assert "install." in updater.manual_command()
 
 
-def test_update_runs_uv(monkeypatch):
+def test_update_runs_uv_then_restarts(monkeypatch, capsys):
     monkeypatch.setattr(config, "WIN", False)
     monkeypatch.setattr(updater, "uv_path", lambda: "/bin/uv")
-    seen = []
-
-    class Done:
-        returncode = 0
-    monkeypatch.setattr(updater.subprocess, "run", lambda cmd, **k: seen.append(cmd) or Done())
-    assert updater.update() == "done"
+    seen, execs = [], []
+    monkeypatch.setattr(updater, "run_with_bar", lambda cmd, label, out: seen.append(cmd) or (True, ""))
+    monkeypatch.setattr(updater.os, "execv", lambda exe, args: execs.append(args))
+    monkeypatch.delenv(updater.UPDATED_ENV, raising=False)
+    updater.update_and_restart("9.9.9", ["--lang", "es"])
     assert seen[0][:3] == ["/bin/uv", "tool", "install"] and seen[0][-1].endswith("main.tar.gz")
+    assert execs[0][1:] == ["-m", "openlive", "--lang", "es"]
+    assert updater.os.environ.pop(updater.UPDATED_ENV) == "9.9.9"
+
+
+def test_failed_update_does_not_restart(monkeypatch, capsys):
+    monkeypatch.setattr(config, "WIN", False)
+    monkeypatch.setattr(updater, "run_with_bar", lambda cmd, label, out: (False, "boom"))
+    monkeypatch.setattr(updater.os, "execv", lambda *a: (_ for _ in ()).throw(AssertionError("restarted")))
+    import sys
+    assert updater.update_and_restart("9.9.9", [], out=sys.stdout) == 1
+    assert "boom" in capsys.readouterr().out
+
+
+def test_run_with_bar_hides_output():
+    import io
+    import sys
+    out = io.StringIO()
+    ok, log = updater.run_with_bar([sys.executable, "-c", "print('noise')"], "Updating", out, tick=0.01)
+    assert ok and "noise" in log and out.getvalue() == "Updating\n"
 
 
 def test_how_installed_picks_the_update_command(monkeypatch):
