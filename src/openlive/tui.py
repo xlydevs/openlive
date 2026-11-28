@@ -11,6 +11,7 @@ from textual.binding import Binding
 from textual.command import Hit, Hits, Provider
 from textual.containers import Horizontal, Vertical
 from textual.coordinate import Coordinate
+from textual.css.query import NoMatches
 from textual.theme import Theme
 from textual.widgets import DataTable, Footer, Input, Static, TabbedContent, TabPane
 
@@ -689,7 +690,10 @@ class OpenLive(App):
             self.load_twitch("following")
         elif kind == "browse" and "browse" not in self.loaded and self.client:
             self.load_twitch("browse")
-        p = self.pane(kind)
+        try:
+            p = self.pane(kind)
+        except NoMatches:  # a tab event that arrives while the app is closing
+            return
         (p.query_one(Input) if kind == "search" and not p.rows else p.table).focus()
 
     def action_tab(self, kind):
