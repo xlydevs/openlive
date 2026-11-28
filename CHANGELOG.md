@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.4 — 2026-11-28
 
 - Windows: finds mpv installed by winget (it goes to Program Files\MPV Player), and "already installed" from winget counts as done. winget's messages keep their accents.
 - `openlive upgrade` and `openlive uninstall` (it asks whether to delete your settings too).
