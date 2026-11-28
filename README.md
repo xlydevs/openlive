@@ -53,7 +53,7 @@ It installs [uv](https://docs.astral.sh/uv/) (one small program that brings its 
 openlive
 ```
 
-**Updates:** when a new version is out, openlive tells you and updates itself in the background with one click (`u` brings the dialog back; on Windows it finishes when you close openlive). You can also paste the same line again. To remove it: `uv tool uninstall openlive`. You can read both scripts first: [install.sh](install.sh), [install.ps1](install.ps1).
+**Updates:** when a new version is out, openlive tells you; one click and it closes, updates and opens again by itself (`u` brings the dialog back; on Windows the update runs in a new window). You can also paste the same line again. To remove it: `uv tool uninstall openlive`. You can read both scripts first: [install.sh](install.sh), [install.ps1](install.ps1).
 
 Already have Python 3.11+? `pipx install openlive` or `uv tool install openlive` (from [PyPI](https://pypi.org/project/openlive/)) work too; you install mpv yourself. openlive plays in mpv; IINA or VLC can be picked in Settings, without rewind and chat.
 

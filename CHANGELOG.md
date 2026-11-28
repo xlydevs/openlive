@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Updating closes openlive, installs the new version and opens it again by itself (on Windows, in a new window). Before, it updated in the background and restarting sometimes kept the old version.
+- The installers show a single progress bar instead of every tool's output; the details appear only if something fails.
+
 ## 0.1.3 — 2026-11-28
 
 - On PyPI: `pipx install openlive` or `uv tool install openlive`. Those installs update themselves too (uv) or show the command to run (pipx, pip).
