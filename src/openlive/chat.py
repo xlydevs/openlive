@@ -55,44 +55,99 @@ class Mpv:
 
     def __init__(self, path, events, wait=30):
         self.events, self.lock = events, threading.Lock()
+        if sys.platform == "win32":
+            self.s, self.pipe = None, _WinPipe(path, self._line, lambda: self.events.put(("quit", None)), wait)
+            return
         deadline = time.time() + wait
         while True:
             try:
-                if sys.platform == "win32":  # one handle to write, another to read: a pipe can't do both at once
-                    self.w = open(path, "r+b", buffering=0)  # noqa: SIM115
-                    self.r = open(path, "rb", buffering=0)  # noqa: SIM115
-                    self.s = None
-                else:
-                    self.s = socket.socket(socket.AF_UNIX)
-                    self.s.connect(path)
-                    self.r = self.s.makefile("rb")
+                self.s = socket.socket(socket.AF_UNIX)
+                self.s.connect(path)
                 break
             except OSError:
+                self.s.close()
                 if time.time() > deadline:
                     raise
                 time.sleep(0.3)
         threading.Thread(target=self._read, daemon=True).start()
 
+    def _line(self, raw):
+        try:
+            ev = json.loads(raw)
+        except ValueError:
+            return
+        if isinstance(ev, dict) and "event" in ev:
+            self.events.put(("mpv", ev))
+
     def _read(self):
         try:
-            for raw in self.r:
-                try:
-                    ev = json.loads(raw)
-                except ValueError:
-                    continue
-                if "event" in ev:
-                    self.events.put(("mpv", ev))
+            for raw in self.s.makefile("rb"):
+                self._line(raw)
         except OSError:
             pass
         self.events.put(("quit", None))
 
     def send(self, command):
         data = (json.dumps({"command": command}) + "\n").encode()
+        if self.s is None:
+            self.pipe.write(data)
+            return
         with self.lock:
-            if self.s is None:
-                self.w.write(data)
-            else:
-                self.s.sendall(data)
+            self.s.sendall(data)
+
+
+class _WinPipe:
+    """One overlapped connection to mpv's named pipe, read and written at the same time.
+
+    Opening the pipe twice (one handle to read, one to write) gives two separate mpv clients: what we observe on
+    one is reported on the other, so the chat never learned the window size and never drew."""
+
+    def __init__(self, path, on_line, on_close, wait):
+        import asyncio
+        self.loop = asyncio.ProactorEventLoop()
+        self.transport, self.error, ready = None, None, threading.Event()
+
+        class Proto(asyncio.Protocol):
+            buf = b""
+
+            def data_received(self, data):
+                self.buf += data
+                *lines, self.buf = self.buf.split(b"\n")
+                for line in lines:
+                    on_line(line)
+
+            def connection_lost(self, exc):
+                on_close()
+
+        async def connect():
+            deadline = time.time() + wait
+            while True:
+                try:
+                    self.transport, _ = await self.loop.create_pipe_connection(Proto, path)
+                    return
+                except OSError:  # mpv hasn't made the pipe yet, or it's busy
+                    if time.time() > deadline:
+                        raise
+                    await asyncio.sleep(0.3)
+
+        def run():
+            asyncio.set_event_loop(self.loop)
+            try:
+                self.loop.run_until_complete(connect())
+            except OSError as e:
+                self.error = e
+                ready.set()
+                return
+            ready.set()
+            self.loop.run_forever()
+
+        threading.Thread(target=run, daemon=True).start()
+        ready.wait()
+        if self.error:
+            raise self.error
+
+    def write(self, data):
+        self.loop.call_soon_threadsafe(self.transport.write, data)
 
 
 # ───────────────────────── Twitch ─────────────────────────
