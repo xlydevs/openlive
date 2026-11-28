@@ -75,3 +75,37 @@ def test_how_installed_picks_the_update_command(monkeypatch):
     assert not updater.can_update() and updater.manual_command() == "pipx upgrade openlive"
     monkeypatch.setattr(updater, "how_installed", lambda: "pip")
     assert updater.manual_command() == "pip install --upgrade openlive"
+
+
+def test_cli_upgrade(monkeypatch, capsys):
+    import sys
+    monkeypatch.setattr(config, "WIN", False)
+    monkeypatch.setattr(updater, "newer", lambda force=False: None)
+    assert updater.cli_upgrade(out=sys.stdout) == 0 and "latest" in capsys.readouterr().out
+    monkeypatch.setattr(updater, "newer", lambda force=False: "9.9.9")
+    monkeypatch.setattr(updater, "how_installed", lambda: "uv")
+    monkeypatch.setattr(updater, "uv_path", lambda: "/bin/uv")
+    ran = []
+    monkeypatch.setattr(updater, "run_with_bar", lambda cmd, label, out: ran.append(cmd) or (True, ""))
+    assert updater.cli_upgrade(out=sys.stdout) == 0
+    assert ran == [["/bin/uv", "tool", "upgrade", "openlive"]] and "9.9.9 is installed" in capsys.readouterr().out
+
+
+def test_cli_uninstall_asks_and_can_delete_data(monkeypatch, capsys):
+    import sys
+    monkeypatch.setattr(config, "WIN", False)
+    monkeypatch.setattr(updater, "how_installed", lambda: "uv")
+    monkeypatch.setattr(updater, "uv_path", lambda: "/bin/uv")
+    ran = []
+    monkeypatch.setattr(updater, "run_with_bar", lambda cmd, label, out: ran.append(cmd) or (True, ""))
+    assert updater.cli_uninstall(out=sys.stdout, ask=lambda q: "n") == 0 and not ran  # said no
+    config.DATA.mkdir(parents=True, exist_ok=True)
+    (config.DATA / "channels.json").write_text("{}")
+    cfg = config.config_path()
+    cfg.write_text("lang = 'es'\n")
+    keep = cfg.parent / "other.txt"
+    keep.write_text("not openlive's")
+    answers = iter(["y", "y"])
+    assert updater.cli_uninstall(out=sys.stdout, ask=lambda q: next(answers)) == 0
+    assert ran == [["/bin/uv", "tool", "uninstall", "openlive"]] and not config.DATA.exists()
+    assert not cfg.exists() and keep.exists()  # only the config file: its folder isn't openlive's own

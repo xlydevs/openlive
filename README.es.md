@@ -53,7 +53,7 @@ Instala [uv](https://docs.astral.sh/uv/) (un programa pequeño que trae su propi
 openlive
 ```
 
-**Actualizaciones:** cuando sale una versión nueva, openlive te avisa; con un clic se cierra, se actualiza y vuelve a abrirse solo (`u` vuelve a mostrar el aviso; en Windows la actualización va en una ventana nueva). También puedes pegar la misma línea otra vez. Para quitarlo: `uv tool uninstall openlive`. Puedes leer antes los dos scripts: [install.sh](install.sh), [install.ps1](install.ps1).
+**Actualizaciones:** cuando sale una versión nueva, openlive te avisa; con un clic se cierra, se actualiza y vuelve a abrirse solo (`u` vuelve a mostrar el aviso; en Windows la actualización va en una ventana nueva). `openlive upgrade` hace lo mismo desde una terminal. Para quitarlo: `openlive uninstall`. Puedes leer antes los dos scripts: [install.sh](install.sh), [install.ps1](install.ps1).
 
 ¿Ya tienes Python 3.11+? También vale `pipx install openlive` o `uv tool install openlive` (desde [PyPI](https://pypi.org/project/openlive/)); mpv lo instalas tú. openlive reproduce en mpv; en Ajustes puedes elegir IINA o VLC, sin rebobinado ni chat.
 
@@ -81,6 +81,8 @@ uv venv && uv pip install -e ".[dev]"
 openlive               abre el panel (la primera vez: eliges plataformas e inicias sesión)
 openlive --text        muestra quién está en directo y sale (también al usar una tubería: openlive | less)
 openlive --demo        canales inventados
+openlive upgrade       instala la última versión
+openlive uninstall     quita openlive (pregunta si borrar también tus ajustes; -y no pregunta)
 openlive --lang en     idioma de la interfaz (por defecto: el del sistema)
 ```
 

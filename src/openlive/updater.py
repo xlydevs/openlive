@@ -154,7 +154,7 @@ def update_and_restart(version, argv, out=sys.stdout):
     ok, log = run_with_bar(cmd, t("Updating openlive to {v}…", v=version), out)
     if not ok:
         out.write(log.strip()[-1500:] + "\n\n")
-        out.write(t("The update didn't work. Run this in a terminal:") + "\n  " + manual_command() + "\n")
+        out.write(t("It did not work. Run this in a terminal:") + "\n  " + manual_command() + "\n")
         return 1
     os.environ[UPDATED_ENV] = version
     try:
@@ -168,31 +168,137 @@ def _ps(s):
     return "'" + str(s).replace("'", "''") + "'"
 
 
-def _update_windows(cmd, version, argv, out):
+def _win_after_exit(cmd, working, then_ps, out, manual=None):
+    """Windows can't replace or remove openlive while it runs: a new console window waits for this process to
+    end, runs cmd quietly (output to a log) and then runs then_ps (PowerShell). On failure it shows the log."""
     from .i18n import t
-    exe = shutil.which("openlive") or str(Path.home() / ".local" / "bin" / "openlive.exe")
-    log = config.DATA / "update.log"
-    msg_up, msg_bad = t("Updating openlive to {v}…", v=version), t("The update didn't work. Run this in a terminal:")
+    manual = manual or manual_command()
+    log = Path(os.environ.get("TEMP", config.DATA)) / "openlive-update.log"  # not in DATA: uninstall may delete it
+    config.DATA.mkdir(parents=True, exist_ok=True)
     script = "; ".join([
         "$host.UI.RawUI.WindowTitle = 'openlive'",
         f"Wait-Process -Id {os.getpid()} -ErrorAction SilentlyContinue",
         "Start-Sleep -Milliseconds 700",  # the openlive.exe launcher ends right after Python
-        f"Write-Host {_ps(msg_up)} -ForegroundColor Yellow",
+        f"Write-Host {_ps(working)} -ForegroundColor Yellow",
         f"& {_ps(cmd[0])} {' '.join(_ps(a) for a in cmd[1:])} *> {_ps(log)}",
-        f"if ($LASTEXITCODE -eq 0) {{ Clear-Host; $env:{UPDATED_ENV} = {_ps(version)}; & {_ps(exe)} {' '.join(_ps(a) for a in argv)} }}"
-        f" else {{ Get-Content {_ps(log)} -Tail 15; Write-Host ''; Write-Host {_ps(msg_bad)} -ForegroundColor Red;"
-        f" Write-Host {_ps('  ' + manual_command())}; Read-Host | Out-Null }}",
+        f"if ($LASTEXITCODE -eq 0) {{ {then_ps} }}"
+        f" else {{ Get-Content {_ps(log)} -Tail 15; Write-Host ''; Write-Host {_ps(t('It did not work. Run this in a terminal:'))} -ForegroundColor Red;"
+        f" Write-Host {_ps('  ' + manual)}; Read-Host | Out-Null }}",
     ])
     new_console, breakaway = 0x00000010, 0x01000000  # CREATE_NEW_CONSOLE, CREATE_BREAKAWAY_FROM_JOB
     args = ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script]
     for flags in (new_console | breakaway, new_console):  # a terminal's job may not allow breaking away
         try:
             subprocess.Popen(args, stdin=subprocess.DEVNULL, creationflags=flags)
-            break
+            return True
         except OSError:
             continue
-    else:
-        out.write(t("The update didn't work. Run this in a terminal:") + "\n  " + manual_command() + "\n")
+    out.write(t("It did not work. Run this in a terminal:") + "\n  " + manual + "\n")
+    return False
+
+
+def _update_windows(cmd, version, argv, out):
+    from .i18n import t
+    exe = shutil.which("openlive") or str(Path.home() / ".local" / "bin" / "openlive.exe")
+    then = f"Clear-Host; $env:{UPDATED_ENV} = {_ps(version)}; & {_ps(exe)} {' '.join(_ps(a) for a in argv)}"
+    if not _win_after_exit(cmd, t("Updating openlive to {v}…", v=version), then, out):
         return 1
     out.write(t("openlive is updating to {v} in a new window.", v=version) + "\n")
+    return 0
+
+
+# ───────────────────────── openlive upgrade / uninstall ─────────────────────────
+
+def upgrade_command():
+    """The command that installs the latest version, or None for a checkout."""
+    how = how_installed()
+    if how in ("github", "uv"):
+        return command() if uv_path() else None
+    if how == "pipx" and shutil.which("pipx"):
+        return [shutil.which("pipx"), "upgrade", "openlive"]
+    if how == "pip":
+        return [sys.executable, "-m", "pip", "install", "--upgrade", "openlive"]
+    return None
+
+
+def uninstall_command():
+    how = how_installed()
+    if how in ("github", "uv"):
+        return [uv_path() or "uv", "tool", "uninstall", "openlive"]
+    if how == "pipx":
+        return [shutil.which("pipx") or "pipx", "uninstall", "openlive"]
+    if how == "pip":
+        return [sys.executable, "-m", "pip", "uninstall", "-y", "openlive"]
+    return None
+
+
+def cli_upgrade(out=sys.stdout):
+    """openlive upgrade: install the latest version if there is one."""
+    from .i18n import t
+    v = newer(force=True)
+    if not v:
+        out.write(t("openlive {v} is the latest version.", v=__version__) + "\n")
+        return 0
+    cmd = upgrade_command()
+    if cmd is None:
+        out.write(t("openlive {v} is out. Update it with:", v=v) + "\n  " + manual_command() + "\n")
+        return 1
+    label = t("Updating openlive to {v}…", v=v)
+    if config.WIN:
+        then = f"Write-Host {_ps(t('openlive {v} is installed.', v=v))} -ForegroundColor Green; Start-Sleep -Seconds 3"
+        if not _win_after_exit(cmd, label, then, out):
+            return 1
+        out.write(t("openlive is updating to {v} in a new window.", v=v) + "\n")
+        return 0
+    ok, log = run_with_bar(cmd, label, out)
+    if not ok:
+        out.write(log.strip()[-1500:] + "\n\n" + t("It did not work. Run this in a terminal:") + "\n  " + manual_command() + "\n")
+        return 1
+    out.write(t("openlive {v} is installed.", v=v) + "\n")
+    return 0
+
+
+def _data_dirs():
+    """What uninstall may delete: the data folder and the config file, plus the config folder only when it is
+    openlive's own (a config set with OPENLIVE_CONFIG may sit in a folder shared with other things)."""
+    cfg = config.config_path()
+    out = [config.DATA, cfg.parent if cfg.parent.name == "openlive" else cfg]
+    return [p for p in dict.fromkeys(out) if p.exists()]
+
+
+def cli_uninstall(yes=False, out=sys.stdout, ask=input):
+    """openlive uninstall: remove openlive, and (if asked) its settings, sign-ins and channel lists."""
+    from .i18n import t
+    cmd = uninstall_command()
+    if cmd is None:
+        out.write(t("This openlive runs from a source folder: remove that folder to uninstall it.") + "\n")
+        return 1
+
+    def confirm(q):
+        if yes:
+            return True
+        try:
+            return ask(q + " [y/N] ").strip().lower() in ("y", "yes", "s", "si", "sí")
+        except EOFError:
+            return False
+    if not confirm(t("Uninstall openlive?")):
+        return 0
+    dirs = _data_dirs()
+    wipe = bool(dirs) and confirm(t("Also delete your settings, sign-ins and channel lists ({paths})?",
+                                    paths=", ".join(str(d) for d in dirs)))
+    if config.WIN:
+        then = "; ".join(f"Remove-Item -Recurse -Force -LiteralPath {_ps(d)} -ErrorAction SilentlyContinue" for d in dirs) if wipe else ""
+        then += f"; Write-Host {_ps(t('openlive is uninstalled.'))} -ForegroundColor Green; Start-Sleep -Seconds 3"
+        if not _win_after_exit(cmd, t("Uninstalling openlive…"), then.lstrip("; "), out, manual=" ".join(cmd)):
+            return 1
+        out.write(t("openlive is being uninstalled in a new window.") + "\n")
+        return 0
+    ok, log = run_with_bar(cmd, t("Uninstalling openlive…"), out)
+    if not ok:
+        out.write(log.strip()[-1500:] + "\n")
+        return 1
+    if wipe:
+        for d in dirs:
+            shutil.rmtree(d, ignore_errors=True) if d.is_dir() else d.unlink(missing_ok=True)
+    out.write(t("openlive is uninstalled.") + "\n")
     return 0

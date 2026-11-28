@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `openlive upgrade` and `openlive uninstall` (it asks whether to delete your settings too).
+- Windows: the chat next to the player works (it never appeared).
+- Closing the Google or Twitch sign-in dialog is remembered: it isn't offered again on every start.
 - Updating closes openlive, installs the new version and opens it again by itself (on Windows, in a new window). Before, it updated in the background and restarting sometimes kept the old version.
 - The installers show a single progress bar instead of every tool's output; the details appear only if something fails.
 
