@@ -28,8 +28,47 @@ def _win_paths(*parts):
     return [os.path.join(r, *parts) for r in roots if r]
 
 
-MPV_WIN = [*_win_paths("Microsoft", "WinGet", "Links", "mpv.exe"), *_win_paths("Programs", "mpv", "mpv.exe"),
-           *_win_paths("mpv", "mpv.exe"), *_win_paths("chocolatey", "bin", "mpv.exe"), *_win_paths("scoop", "shims", "mpv.exe")]
+MPV_WIN = [*_win_paths("MPV Player", "mpv.exe"),  # winget's shinchiro.mpv (an Inno installer in Program Files)
+           *_win_paths("Microsoft", "WinGet", "Links", "mpv.exe"), *_win_paths("WinGet", "Links", "mpv.exe"),
+           *_win_paths("Programs", "mpv", "mpv.exe"), *_win_paths("mpv", "mpv.exe"),
+           *_win_paths("chocolatey", "bin", "mpv.exe"), *_win_paths("scoop", "shims", "mpv.exe")]
+# winget: "already installed" / "no newer version" are fine, mpv is there
+WINGET_OK = {0, -1978335189, -1978335135, 0x8A15002B, 0x8A150061}
+
+
+def _win_more_mpv():
+    """mpv.exe in the PATH as saved in the registry (an install made while openlive runs isn't in our PATH yet)
+    and in the folder of any installed program called mpv."""
+    try:
+        import winreg
+    except ImportError:
+        return []
+    found = []
+    for root, key in ((winreg.HKEY_CURRENT_USER, "Environment"),
+                      (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment")):
+        try:
+            with winreg.OpenKey(root, key) as k:
+                path = winreg.QueryValueEx(k, "Path")[0]
+            found += [os.path.join(os.path.expandvars(d), "mpv.exe") for d in path.split(";") if d.strip()]
+        except OSError:
+            pass
+    for root in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        for key in (r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall", r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"):
+            try:
+                with winreg.OpenKey(root, key) as k:
+                    names = [winreg.EnumKey(k, i) for i in range(winreg.QueryInfoKey(k)[0])]
+                    for n in names:
+                        try:
+                            with winreg.OpenKey(k, n) as app:
+                                if "mpv" not in str(winreg.QueryValueEx(app, "DisplayName")[0]).lower():
+                                    continue
+                                loc = winreg.QueryValueEx(app, "InstallLocation")[0]
+                            found.append(os.path.join(loc, "mpv.exe"))
+                        except OSError:
+                            continue
+            except OSError:
+                pass
+    return found
 MIN_MPV = (0, 38)  # mp.input, used to write in the chat
 
 # name → candidate executables (first that exists wins)
@@ -90,7 +129,10 @@ def find_player(name=None):
     for n in names:
         if n and (os.sep in n or "/" in n) and Path(n).exists():
             return Path(n).stem.lower(), n
-        for cand in PLAYERS.get(n, [n] if n else []):
+        cands = PLAYERS.get(n, [n] if n else [])
+        if n == "mpv" and sys.platform == "win32":
+            cands = [*cands, *_win_more_mpv()]
+        for cand in cands:
             p = shutil.which(cand) or (cand if os.path.isabs(cand) and Path(cand).exists() else None)
             if p:
                 return n, p

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows: finds mpv installed by winget (it goes to Program Files\MPV Player), and "already installed" from winget counts as done. winget's messages keep their accents.
 - `openlive upgrade` and `openlive uninstall` (it asks whether to delete your settings too).
 - Windows: the chat next to the player works (it never appeared).
 - Closing the Google or Twitch sign-in dialog is remembered: it isn't offered again on every start.

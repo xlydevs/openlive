@@ -62,6 +62,8 @@ if (-not (Have "uv")) {
 
 # 2. openlive
 $mpvPaths = @(
+    "$env:ProgramFiles\MPV Player\mpv.exe",
+    "$env:ProgramFiles\WinGet\Links\mpv.exe",
     "$env:LOCALAPPDATA\Microsoft\WinGet\Links\mpv.exe",
     "$env:LOCALAPPDATA\Programs\mpv\mpv.exe",
     "$env:ProgramFiles\mpv\mpv.exe",
@@ -87,7 +89,8 @@ if ($wingetMpv) {
         param($path, $src)
         $env:Path = $path
         winget install --id shinchiro.mpv --exact --source winget --accept-package-agreements --accept-source-agreements 2>&1 | Out-String
-        $LASTEXITCODE
+        # "already installed" and "no newer version" mean mpv is there
+        if (@(-1978335189, -1978335135) -contains $LASTEXITCODE) { 0 } else { $LASTEXITCODE }
     }
 }
 

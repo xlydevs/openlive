@@ -273,8 +273,9 @@ class PlayerSetupScreen(ModalScreen):
     @work(thread=True, exclusive=True)
     def run_install(self):
         try:
-            out = subprocess.run(self.plan["cmd"], capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
-            ok, tail = out.returncode == 0, (out.stderr or out.stdout or "").strip().splitlines()[-1:]
+            out = subprocess.run(self.plan["cmd"], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                 timeout=900, stdin=subprocess.DEVNULL)  # winget writes UTF-8, not the console code page
+            ok, tail = out.returncode in player.WINGET_OK, (out.stderr or out.stdout or "").strip().splitlines()[-1:]
         except (OSError, subprocess.SubprocessError) as e:
             ok, tail = False, [str(e)]
         self.app.call_from_thread(self._installed, ok, tail[0] if tail else "")

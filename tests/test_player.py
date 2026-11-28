@@ -171,3 +171,17 @@ def test_mpv_version(monkeypatch):
         stdout = "mpv v0.37.0 Copyright © 2000-2023 mpv/MPlayer/mplayer2 projects\n"
     monkeypatch.setattr(player.subprocess, "run", lambda *a, **k: Out())
     assert player.mpv_version("mpv") == (0, 37) < player.MIN_MPV
+
+
+def test_mpv_from_the_winget_installer_is_found(monkeypatch, tmp_path):
+    """winget's shinchiro.mpv puts mpv in Program Files\\MPV Player, not on the PATH of a running openlive."""
+    exe = tmp_path / "MPV Player" / "mpv.exe"
+    exe.parent.mkdir()
+    exe.write_text("")
+    monkeypatch.setenv("ProgramFiles", str(tmp_path))
+    from openlive import config
+    monkeypatch.setattr(config, "CONFIG", {})
+    monkeypatch.setattr(player.shutil, "which", lambda c: None)
+    monkeypatch.setitem(player.PLAYERS, "mpv", player._win_paths("MPV Player", "mpv.exe"))
+    assert player.find_player() == ("mpv", str(exe))
+    assert isinstance(player._win_more_mpv(), list)  # reads the registry on Windows, nothing elsewhere
