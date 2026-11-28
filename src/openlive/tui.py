@@ -358,7 +358,7 @@ class OpenLive(App):
         self.auth = None
         self.client = None
         self.gauth = None
-        self.skipped = set()   # setup steps already offered this session
+        self.skipped = set(config.get("signin_declined", []) or [])  # setup steps already offered (declined sign-ins: for good)
         self.opening = set()   # channel keys whose player is starting right now
         self.new_version = None  # a newer openlive on GitHub
         self.yt_at = 0.0       # last YouTube check (signed in: every few minutes, it costs API quota)
@@ -905,8 +905,16 @@ class OpenLive(App):
             self.load_twitch("live")
             if self.current == "following":
                 self.load_twitch("following")
+        else:
+            self._declined("twitch")
         self.update_bar()
         self.next_setup()
+
+    def _declined(self, platform):
+        """A closed sign-in dialog: don't offer it on every start. l / g still sign in."""
+        declined = list(config.get("signin_declined", []) or [])
+        if platform not in declined and not self.demo:
+            config.save_setting("signin_declined", [*declined, platform])
 
     def action_google_login(self):
         if self.demo or isinstance(self.screen, onboard.LoginScreen): return
@@ -920,6 +928,8 @@ class OpenLive(App):
                 self._after_platforms([*self.platforms, "youtube"])
             self.yt_at = time.time()
             self.load_listed("youtube", channels.load()["youtube"])
+        else:
+            self._declined("google")
         self.update_bar()
         self.next_setup()
 

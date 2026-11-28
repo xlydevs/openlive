@@ -129,6 +129,11 @@ async def test_first_run_youtube_offers_google_sign_in(tmp_path, monkeypatch):
         await pilot.press("escape")  # skip: then it asks for channels by hand
         await pilot.pause(0.3)
         assert isinstance(app.screen, onboard.AddChannelScreen)
+    assert config.CONFIG["signin_declined"] == ["google"]
+    app = make_app()  # next start: not asked again
+    async with app.run_test(size=(120, 40)) as pilot:
+        await pilot.pause(0.5)
+        assert not isinstance(app.screen, onboard.LoginScreen)
 
 
 async def test_add_dialog_hides_youtube_when_signed_in_to_google():
