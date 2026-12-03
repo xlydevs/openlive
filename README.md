@@ -33,21 +33,27 @@ It runs on your computer and talks only to those sites. Twitch sign-in takes a c
 
 ## Install
 
-You don't need Python or anything else first. Open a terminal and paste one line. On macOS: Spotlight → **Terminal**. On Windows: Start → **PowerShell** (not `cmd`).
+**Already have Python 3.11+?** One command; then install [mpv](https://mpv.io) yourself:
 
-**macOS and Linux** (Terminal):
+```bash
+pipx install openlive      # or: uv tool install openlive, or pip install openlive
+```
+
+**No Python, or you'd rather not touch it?** Open a terminal (macOS: Spotlight → **Terminal**. Windows: Start → **PowerShell**, not `cmd`) and paste one line:
+
+macOS and Linux:
 
 ```bash
 curl -LsSf https://raw.githubusercontent.com/xlydevs/openlive/main/install.sh | sh
 ```
 
-**Windows** (PowerShell):
+Windows:
 
 ```powershell
 irm https://raw.githubusercontent.com/xlydevs/openlive/main/install.ps1 | iex
 ```
 
-It installs [uv](https://docs.astral.sh/uv/) (one small program that brings its own Python), then openlive, then the [mpv](https://mpv.io) player if it's missing (Homebrew on macOS, winget on Windows, your package manager on Linux). Then open a new terminal and run:
+It installs [uv](https://docs.astral.sh/uv/) (one small program that brings its own Python), then openlive, then [mpv](https://mpv.io) if it's missing (Homebrew on macOS, winget on Windows, your package manager on Linux). Then open a new terminal and run:
 
 ```bash
 openlive
@@ -55,9 +61,18 @@ openlive
 
 **Updates:** when a new version is out, openlive tells you; one click and it closes, updates and opens again by itself (`u` brings the dialog back; on Windows the update runs in a new window). `openlive upgrade` does the same from a terminal. To remove it: `openlive uninstall`. You can read both scripts first: [install.sh](install.sh), [install.ps1](install.ps1).
 
-Already have Python 3.11+? `pipx install openlive` or `uv tool install openlive` (from [PyPI](https://pypi.org/project/openlive/)) work too; you install mpv yourself. openlive plays in mpv; IINA or VLC can be picked in Settings, without rewind and chat.
+openlive plays in mpv; IINA or VLC can be picked in Settings, without rewind and chat. If there's still no player, openlive offers to install mpv the first time you open a stream (Homebrew on macOS, winget on Windows; on Linux it shows the `sudo apt/dnf/pacman` line to run). It also looks for mpv where Windows installers put it, and says once if your mpv is too old to write in the chat (0.38+).
 
-If there's still no player, openlive offers to install mpv the first time you open a stream (Homebrew on macOS, winget on Windows; on Linux it shows the `sudo apt/dnf/pacman` line to run). It also looks for mpv where Windows installers put it, and says once if your mpv is too old to write in the chat (0.38+).
+**Chocolatey / Scoop / Homebrew?** There is no package for those yet; the one-line script is the supported way.
+
+### Or paste this to your AI agent
+
+```text
+Install openlive on this computer, from https://github.com/xlydevs/openlive.
+- macOS/Linux: run `curl -LsSf https://raw.githubusercontent.com/xlydevs/openlive/main/install.sh | sh` in a terminal.
+- Windows: run `irm https://raw.githubusercontent.com/xlydevs/openlive/main/install.ps1 | iex` in PowerShell (not cmd).
+The script installs uv, openlive and mpv if they are missing. Then open a new terminal, run `openlive -V` and check it prints a version. Do not install anything else or change other settings. Tell me when it works and how to launch it.
+```
 
 The first time, openlive asks which platforms you watch. Twitch and YouTube then ask you to sign in with a code; Kick asks for a few channels.
 

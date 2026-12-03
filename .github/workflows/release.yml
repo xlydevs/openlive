@@ -8,14 +8,26 @@ jobs:
   pypi:
     runs-on: ubuntu-latest
     environment: pypi
+    # PyPI is optional: if its trusted publisher is missing, the GitHub release
+    # still has to go out with the wheel and the sdist.
+    continue-on-error: true
     permissions:
       id-token: write  # PyPI trusted publishing, no token needed
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv build
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  github:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*.whl dist/*.tar.gz

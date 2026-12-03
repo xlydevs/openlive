@@ -33,9 +33,15 @@ Funciona en tu ordenador y solo habla con esas webs. Para entrar en Twitch basta
 
 ## Instalación
 
-No necesitas tener Python ni nada instalado. Abre una terminal y pega una línea. En macOS: Spotlight → **Terminal**. En Windows: Inicio → **PowerShell** (no `cmd`).
+**¿Ya tienes Python 3.11+?** Un comando; mpv lo instalas tú:
 
-**macOS y Linux** (Terminal):
+```bash
+pipx install openlive      # o: uv tool install openlive, o pip install openlive
+```
+
+**¿No tienes Python, o prefieres no tocarlo?** Abre una terminal (en macOS: Spotlight → **Terminal**. En Windows: Inicio → **PowerShell**, no `cmd`) y pega una línea:
+
+macOS y Linux:
 
 ```bash
 curl -LsSf https://raw.githubusercontent.com/xlydevs/openlive/main/install.sh | sh
@@ -55,9 +61,20 @@ openlive
 
 **Actualizaciones:** cuando sale una versión nueva, openlive te avisa; con un clic se cierra, se actualiza y vuelve a abrirse solo (`u` vuelve a mostrar el aviso; en Windows la actualización va en una ventana nueva). `openlive upgrade` hace lo mismo desde una terminal. Para quitarlo: `openlive uninstall`. Puedes leer antes los dos scripts: [install.sh](install.sh), [install.ps1](install.ps1).
 
-¿Ya tienes Python 3.11+? También vale `pipx install openlive` o `uv tool install openlive` (desde [PyPI](https://pypi.org/project/openlive/)); mpv lo instalas tú. openlive reproduce en mpv; en Ajustes puedes elegir IINA o VLC, sin rebobinado ni chat.
+openlive reproduce en mpv; en Ajustes puedes elegir IINA o VLC, sin rebobinado ni chat.
 
 Si aun así no tienes reproductor, openlive se ofrece a instalar mpv la primera vez que abres un directo (con Homebrew en macOS y winget en Windows; en Linux te enseña la línea `sudo apt/dnf/pacman` que debes ejecutar). También busca mpv donde lo dejan los instaladores de Windows y avisa una vez si tu mpv es demasiado antiguo para escribir en el chat (0.38+).
+
+**¿Chocolatey, Scoop o Homebrew?** Todavía no hay paquete para ellos; la vía soportada es el script de una línea.
+
+### O pega esto en tu agente de IA
+
+```text
+Instala openlive en este ordenador, desde https://github.com/xlydevs/openlive.
+- macOS/Linux: ejecuta en una terminal `curl -LsSf https://raw.githubusercontent.com/xlydevs/openlive/main/install.sh | sh`.
+- Windows: ejecuta en PowerShell (no cmd) `irm https://raw.githubusercontent.com/xlydevs/openlive/main/install.ps1 | iex`.
+El script instala uv, openlive y mpv si faltan. Después abre una terminal nueva, ejecuta `openlive -V` y comprueba que imprime una versión. No instales nada más ni cambies otros ajustes. Avísame cuando funcione y cómo abrirlo.
+```
 
 La primera vez, openlive te pregunta qué plataformas ves. Después Twitch y YouTube te piden iniciar sesión con un código, y Kick te pide algunos canales.
 
