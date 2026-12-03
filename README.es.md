@@ -8,6 +8,8 @@ Funciona en tu ordenador y solo habla con esas webs. Para entrar en Twitch basta
 
 ![demo de openlive](https://raw.githubusercontent.com/xlydevs/openlive/main/docs/demo.gif)
 
+[![CI](https://github.com/xlydevs/openlive/actions/workflows/ci.yml/badge.svg)](https://github.com/xlydevs/openlive/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/openlive)](https://pypi.org/project/openlive/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 ## Funciones
 
 - **Primero los directos, todas las plataformas en una lista.** Los canales que ves que están en directo, con categoría, espectadores, tiempo y título, marcados `TW`, `KI` o `YT`. Se recarga solo cada minuto.

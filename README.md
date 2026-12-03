@@ -8,6 +8,8 @@ It runs on your computer and talks only to those sites. Twitch sign-in takes a c
 
 ![openlive demo](https://raw.githubusercontent.com/xlydevs/openlive/main/docs/demo.gif)
 
+[![CI](https://github.com/xlydevs/openlive/actions/workflows/ci.yml/badge.svg)](https://github.com/xlydevs/openlive/actions/workflows/ci.yml) [![PyPI](https://img.shields.io/pypi/v/openlive)](https://pypi.org/project/openlive/) [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 ## Features
 
 - **Live first, every platform in one list.** The channels you watch that are live, with category, viewers, uptime and title, tagged `TW`, `KI` or `YT`. It refreshes on its own every minute.
