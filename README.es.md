@@ -33,7 +33,7 @@ Funciona en tu ordenador y solo habla con esas webs. Para entrar en Twitch basta
 
 ## Instalación
 
-No necesitas tener Python ni nada instalado. Abre una terminal y pega una línea.
+No necesitas tener Python ni nada instalado. Abre una terminal y pega una línea. En macOS: Spotlight → **Terminal**. En Windows: Inicio → **PowerShell** (no `cmd`).
 
 **macOS y Linux** (Terminal):
 

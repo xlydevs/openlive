@@ -33,7 +33,7 @@ It runs on your computer and talks only to those sites. Twitch sign-in takes a c
 
 ## Install
 
-You don't need Python or anything else first. Open a terminal and paste one line.
+You don't need Python or anything else first. Open a terminal and paste one line. On macOS: Spotlight → **Terminal**. On Windows: Start → **PowerShell** (not `cmd`).
 
 **macOS and Linux** (Terminal):
 
