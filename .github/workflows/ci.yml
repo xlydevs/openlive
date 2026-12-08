@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 jobs:
   lint:
@@ -17,18 +18,27 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.11", "3.13"]
-        exclude:
-          # macOS runners rarely get assigned within the 15-minute queue window
-          # for this account; keep macOS covered on the newest Python only.
-          - os: macos-latest
-            python: "3.11"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: ${{ matrix.python }}
+      - run: uv pip install -e ".[dev]"
+      - run: python -m pytest -q
+
+  # macOS runners for this account sit in the queue for more than 15 minutes and
+  # the job is cancelled before it starts, which kept the badge red. Run it by
+  # hand from the Actions tab (Run workflow) when macOS needs checking.
+  test-macos:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
       - run: uv pip install -e ".[dev]"
       - run: python -m pytest -q
